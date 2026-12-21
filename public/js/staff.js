@@ -679,7 +679,9 @@
   $('btnStaffQr').addEventListener('click', () => {
     const primaryUrl = serverInfo?.primaryCheckinUrl || window.location.origin;
     $('staffQrImg').src = `/api/qr?text=${encodeURIComponent(primaryUrl)}`;
-    const allUrls = [serverInfo?.localUrl, ...(serverInfo?.lanUrls || [])].filter(Boolean);
+    const allUrls = serverInfo?.publicUrl
+      ? [serverInfo.publicUrl]
+      : [serverInfo?.localUrl, ...(serverInfo?.lanUrls || [])].filter(Boolean);
     $('staffVenueLinks').innerHTML = `
       <div style="font-weight:700; margin-bottom:4px;">前台簽到網址：</div>
       ${allUrls.map((u) => `<div class="mono">${escapeHtml(u)}/</div>`).join('')}

@@ -299,17 +299,29 @@ const server = http.createServer(async (req, res) => {
 
     // ===== API 路由 =====
 
-    // 系統資訊（含區網 URL 與即時線上工作人員數）
+    // 雲端健康檢查端點（Render / Railway / Zeabur）
+    if (method === 'GET' && pathname === '/healthz') {
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // 系統資訊（自動支援雲端公開網域、區網 URL 與即時線上工作人員數）
     if (method === 'GET' && pathname === '/api/info') {
       const settings = db.getSettings();
       const lanUrls = getLocalNetworkUrls();
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+      const reqProto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+      const hostOnly = reqHost.split(':')[0].toLowerCase();
+      const isLocalHost = !hostOnly || hostOnly === 'localhost' || hostOnly === '127.0.0.1';
+      const isPrivateIp = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostOnly);
+      const publicUrl = (!isLocalHost && !isPrivateIp) ? `${reqProto}://${reqHost}` : '';
+
       return sendJson(res, 200, {
         eventName: settings.event_name,
         eventSubtitle: settings.event_subtitle,
-        requireSignature: settings.require_signature === 'true',
         localUrl: `http://localhost:${PORT}`,
         lanUrls,
-        primaryCheckinUrl: lanUrls[0] || `http://localhost:${PORT}`,
+        publicUrl,
+        primaryCheckinUrl: publicUrl || lanUrls[0] || `http://localhost:${PORT}`,
         onlineStaff: getOnlineStaffCount()
       });
     }

@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: guest-checkin-system
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
