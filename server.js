@@ -152,6 +152,34 @@ function formatMethodLabel(method) {
   return map[method] || method || '-';
 }
 
+function formatLocalYmd(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+
+function buildGuestsCsv(guests) {
+  const headers = ['報到碼', '姓名', '單位/公司', '職稱', '電話', 'Email', '身分別', '狀態', '簽到方式', '簽到時間', '備註'];
+  const lines = [headers.map(csvEscape).join(',')];
+  for (const g of guests) {
+    lines.push([
+      g.code,
+      g.name,
+      g.organization,
+      g.title,
+      g.phone,
+      g.email,
+      g.category,
+      g.status === 'checked_in' ? '已報到' : '未報到',
+      formatMethodLabel(g.checkin_method),
+      g.checked_in_at ? new Date(g.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
+      g.notes
+    ].map(csvEscape).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n');
+}
+
 // SSE fallback clients
 const sseClients = new Set();
 
@@ -345,33 +373,39 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { guests: db.searchGuestsForKiosk(q) });
     }
 
-    // 匯出 CSV（含 UTF-8 BOM）
+    // 匯出 CSV（含 UTF-8 BOM，檔名以年月日編碼）
     if (method === 'GET' && pathname === '/api/guests/export') {
       const guests = db.listGuests();
-      const headers = ['報到碼', '姓名', '單位/公司', '職稱', '電話', 'Email', '身分別', '狀態', '簽到方式', '簽到時間', '備註'];
-      const lines = [headers.map(csvEscape).join(',')];
-      for (const g of guests) {
-        lines.push([
-          g.code,
-          g.name,
-          g.organization,
-          g.title,
-          g.phone,
-          g.email,
-          g.category,
-          g.status === 'checked_in' ? '已報到' : '未報到',
-          formatMethodLabel(g.checkin_method),
-          g.checked_in_at ? new Date(g.checked_in_at).toLocaleString('zh-TW', { hour12: false }) : '',
-          g.notes
-        ].map(csvEscape).join(','));
-      }
-      const csv = '\uFEFF' + lines.join('\r\n');
-      const filename = `checkin-list-${new Date().toISOString().slice(0, 10)}.csv`;
+      const csv = buildGuestsCsv(guests);
+      const filename = `${formatLocalYmd()}.csv`;
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="${filename}"`
       });
       return res.end(csv);
+    }
+
+    // 刪除此簽到簿並匯出 CSV（先產生 CSV 再清空資料庫與圖檔，並廣播同步所有工作人員看板）
+    if (method === 'POST' && pathname === '/api/checkbook/clear-and-export') {
+      const guests = db.listGuests();
+      const csv = buildGuestsCsv(guests);
+      const filename = `${formatLocalYmd()}.csv`;
+      const deletedCount = db.clearCheckbook();
+      const stats = db.getStats();
+
+      broadcastToStaff({
+        type: 'checkbook_cleared',
+        deletedCount,
+        stats
+      });
+
+      return sendJson(res, 200, {
+        ok: true,
+        filename,
+        csv,
+        deletedCount,
+        stats
+      });
     }
 
     // 批次匯入 CSV 名單

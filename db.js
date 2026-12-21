@@ -76,8 +76,9 @@ function initDefaults() {
     insertSetting.run(key, value);
   }
 
+  const seededRow = db.prepare("SELECT value FROM settings WHERE key = 'initialized_seed'").get();
   const countRow = db.prepare('SELECT COUNT(*) AS count FROM guests').get();
-  if (countRow.count === 0) {
+  if (!seededRow && countRow.count === 0) {
     const now = new Date().toISOString();
     const seedGuests = [
       {
@@ -145,6 +146,7 @@ function initDefaults() {
       );
     }
   }
+  db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('initialized_seed', 'true')").run();
 }
 
 initDefaults();
@@ -425,6 +427,33 @@ function dismissEvent(id) {
   return existing;
 }
 
+function clearCheckbook() {
+  const countRow = db.prepare('SELECT COUNT(*) AS count FROM guests').get();
+  db.exec('BEGIN;');
+  try {
+    db.exec('DELETE FROM guests;');
+    db.exec('DELETE FROM checkin_events;');
+    db.exec('COMMIT;');
+  } catch (err) {
+    db.exec('ROLLBACK;');
+    throw err;
+  }
+
+  // 清除已上傳的簽名與現場照片檔案
+  if (fs.existsSync(UPLOADS_DIR)) {
+    for (const file of fs.readdirSync(UPLOADS_DIR)) {
+      const target = path.join(UPLOADS_DIR, file);
+      try {
+        if (fs.statSync(target).isFile()) fs.unlinkSync(target);
+      } catch {
+        // ignore file deletion errors
+      }
+    }
+  }
+
+  return Number(countRow.count || 0);
+}
+
 module.exports = {
   DATA_DIR,
   UPLOADS_DIR,
@@ -441,5 +470,6 @@ module.exports = {
   deleteGuest,
   addEvent,
   getRecentEvents,
-  dismissEvent
+  dismissEvent,
+  clearCheckbook
 };

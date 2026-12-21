@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>會場工作人員即時看板</title>
-  <link rel="stylesheet" href="/css/style.css?v=2" />
+  <link rel="stylesheet" href="/css/style.css?v=3" />
 </head>
 <body>
   <header class="topbar">
@@ -30,6 +30,7 @@
         <a class="btn btn-sm" href="/api/guests/export">匯出 CSV</a>
         <button class="btn btn-sm" id="btnOpenSettings" type="button">設定 / Webhook</button>
         <a class="btn btn-sm btn-primary" href="/" target="_blank" rel="noopener">開啟前台頁 ↗</a>
+        <button class="btn btn-sm btn-danger-solid" id="btnClearAndExport" type="button">刪除此簽到簿並匯出CSV</button>
       </div>
     </div>
   </header>
@@ -328,6 +329,6 @@
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
-  <script src="/js/staff.js?v=2"></script>
+  <script src="/js/staff.js?v=3"></script>
 </body>
 </html>

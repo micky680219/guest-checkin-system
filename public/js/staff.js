@@ -402,6 +402,14 @@
           loadAllData();
         } else if (data.type === 'event_dismissed' && data.eventId) {
           fadeOutAndRemoveEvent(data.eventId);
+        } else if (data.type === 'checkbook_cleared') {
+          guests = [];
+          events = [];
+          dismissingEventIds.clear();
+          $('vipBanner').classList.remove('show', 'fading-out');
+          renderTable();
+          renderFeed();
+          showToast('簽到簿已清空並重置完成', 'info');
         } else if (data.type === 'settings_updated' && data.settings) {
           $('staffEventName').textContent = `${data.settings.event_name} · 工作人員看板`;
         }
@@ -609,6 +617,53 @@
       showToast(`略過發送：${result.reason}`, 'error');
     } else {
       showToast(`推播失敗：${result?.error || 'HTTP ' + result?.status}`, 'error');
+    }
+  });
+
+  // ===== 刪除此簽到簿並匯出 CSV（年月日檔名）=====
+  $('btnClearAndExport').addEventListener('click', async () => {
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const ok = confirm(
+      `確定要「刪除此簽到簿並匯出 CSV」嗎？\n\n` +
+      `系統將先下載完整簽到名單檔案（${ymd}.csv），接著清空目前所有來賓名單、即時通知與留存簽名／照片，此操作無法復原。`
+    );
+    if (!ok) return;
+
+    const btn = $('btnClearAndExport');
+    btn.disabled = true;
+    btn.textContent = '匯出並清空中...';
+
+    try {
+      const res = await fetch('/api/checkbook/clear-and-export', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || '操作失敗');
+      }
+
+      const blob = new Blob([data.csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = data.filename || `${ymd}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      guests = [];
+      events = [];
+      dismissingEventIds.clear();
+      $('vipBanner').classList.remove('show', 'fading-out');
+      renderStats(data.stats);
+      renderTable();
+      renderFeed();
+      showToast(`已匯出 ${a.download}，並清空 ${data.deletedCount} 筆簽到簿資料`, 'success');
+    } catch (err) {
+      showToast(err.message || '刪除此簽到簿失敗', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '刪除此簽到簿並匯出CSV';
     }
   });
 
