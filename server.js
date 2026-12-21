@@ -271,6 +271,15 @@ const server = http.createServer(async (req, res) => {
   const method = req.method;
 
   try {
+    // 雲端健康檢查端點（置於靜態檔案路由之前，避免被攔截回傳 404）
+    if ((method === 'GET' || method === 'HEAD') && pathname === '/healthz') {
+      if (method === 'HEAD') {
+        res.writeHead(200);
+        return res.end();
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
     // 頁面路由（同時支援 HEAD 供雲端健康檢查使用）
     if ((method === 'GET' || method === 'HEAD') && pathname === '/') {
       if (method === 'HEAD') {
@@ -302,15 +311,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ===== API 路由 =====
-
-    // 雲端健康檢查端點（Render / Railway / Zeabur，支援 GET 與 HEAD）
-    if ((method === 'GET' || method === 'HEAD') && pathname === '/healthz') {
-      if (method === 'HEAD') {
-        res.writeHead(200);
-        return res.end();
-      }
-      return sendJson(res, 200, { ok: true });
-    }
 
     // 系統資訊（自動支援雲端公開網域、區網 URL 與即時線上工作人員數）
     if (method === 'GET' && pathname === '/api/info') {
