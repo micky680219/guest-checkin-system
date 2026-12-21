@@ -214,8 +214,9 @@
         <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:10px;">
           請選擇 UTF-8 CSV 檔案，或直接貼上資料。第一列須包含標題（如：<code>編號,姓名,公司/單位,職稱,電話,Email,身分別,備註</code>）。
         </p>
-        <div style="margin-bottom:12px;">
+        <div style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
           <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+          <a class="btn btn-sm" href="/api/guests/sample-csv" download="guest-import-sample.csv">⬇ 範例檔下載</a>
         </div>
         <textarea class="textarea mono" id="csvTextArea" style="min-height:160px;" placeholder="編號,姓名,公司/單位,職稱,電話,Email,身分別,備註&#10;VIP-101,周明軒,台灣智慧雲端,董事長,0910-123-456,mh@example.com,VIP,主桌貴賓"></textarea>
       </div>

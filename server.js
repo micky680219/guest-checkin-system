@@ -373,6 +373,26 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { guests: db.searchGuestsForKiosk(q) });
     }
 
+    // 下載匯入範例 CSV（含 UTF-8 BOM，Excel 直接開啟不亂碼）
+    if (method === 'GET' && pathname === '/api/guests/sample-csv') {
+      const samplePath = path.join(__dirname, 'sample-guests.csv');
+      let content = '';
+      if (fs.existsSync(samplePath)) {
+        content = fs.readFileSync(samplePath, 'utf8').replace(/^\uFEFF/, '').replace(/\r?\n/g, '\r\n');
+      } else {
+        content = [
+          '編號,姓名,公司/單位,職稱,電話,Email,身分別,備註',
+          'VIP-101,周明軒,台灣智慧雲端公司,董事長,0910-123-456,mh.chou@example.com,VIP,主桌貴賓，請安排專人引導'
+        ].join('\r\n');
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="guest-import-sample.csv"',
+        'Cache-Control': 'no-cache'
+      });
+      return res.end('\uFEFF' + content);
+    }
+
     // 匯出 CSV（含 UTF-8 BOM，檔名以年月日編碼）
     if (method === 'GET' && pathname === '/api/guests/export') {
       const guests = db.listGuests();
