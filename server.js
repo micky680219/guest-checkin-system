@@ -309,10 +309,10 @@ const server = http.createServer(async (req, res) => {
       const settings = db.getSettings();
       const lanUrls = getLocalNetworkUrls();
       const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
-      const reqProto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
       const hostOnly = reqHost.split(':')[0].toLowerCase();
       const isLocalHost = !hostOnly || hostOnly === 'localhost' || hostOnly === '127.0.0.1';
       const isPrivateIp = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostOnly);
+      const reqProto = String(req.headers['x-forwarded-proto'] || (isLocalHost || isPrivateIp ? 'http' : 'https')).split(',')[0].trim();
       const publicUrl = (!isLocalHost && !isPrivateIp) ? `${reqProto}://${reqHost}` : '';
 
       return sendJson(res, 200, {
