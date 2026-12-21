@@ -8,6 +8,8 @@
   let audioCtx = null;
   let serverInfo = null;
   const highlightedIds = new Set();
+  const dismissingEventIds = new Set();
+  let vipFadeTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -199,20 +201,71 @@
     container.innerHTML = events.map((ev) => {
       const isVip = ev.payload?.category === 'VIP' || ev.payload?.guest?.category === 'VIP';
       const isNew = newEventId && ev.id === newEventId;
+      const isFading = dismissingEventIds.has(ev.id);
       return `
-        <div class="feed-item ${isVip ? 'vip-item' : ''} ${isNew ? 'new-item' : ''}">
+        <div class="feed-item ${isVip ? 'vip-item' : ''} ${isNew ? 'new-item' : ''} ${isFading ? 'fading-out' : ''}" data-event-id="${ev.id}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <span class="feed-time">${formatTime(ev.created_at)}</span>
             ${isVip ? '<span class="badge badge-vip">VIP</span>' : ''}
           </div>
           <div class="feed-msg">${escapeHtml(ev.message)}</div>
+          <div class="feed-item-footer">
+            <button class="btn btn-sm btn-success" type="button" data-dismiss-event="${ev.id}" ${isFading ? 'disabled' : ''}>
+              ${isFading ? '✓ 已介紹完畢' : '已介紹完畢'}
+            </button>
+          </div>
         </div>
       `;
     }).join('');
   }
 
+  function fadeOutAndRemoveEvent(eventId) {
+    if (dismissingEventIds.has(eventId)) return;
+    dismissingEventIds.add(eventId);
+
+    const itemEl = $('liveFeedList').querySelector(`.feed-item[data-event-id="${eventId}"]`);
+    if (itemEl) {
+      const btn = itemEl.querySelector('[data-dismiss-event]');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '✓ 已介紹完畢';
+      }
+      // 強制重繪後觸發 1 秒淡出動畫
+      void itemEl.offsetWidth;
+      itemEl.classList.add('fading-out');
+    }
+
+    setTimeout(() => {
+      dismissingEventIds.delete(eventId);
+      events = events.filter((ev) => ev.id !== eventId);
+      const currentEl = $('liveFeedList').querySelector(`.feed-item[data-event-id="${eventId}"]`);
+      if (currentEl) currentEl.remove();
+      if (events.length === 0) {
+        $('liveFeedList').innerHTML = '<div class="empty-state">尚無簽到動態，等待前台來賓報到...</div>';
+      }
+    }, 1000);
+  }
+
+  $('liveFeedList').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-dismiss-event]');
+    if (!btn) return;
+    const eventId = Number(btn.dataset.dismissEvent);
+    if (!eventId) return;
+
+    fadeOutAndRemoveEvent(eventId);
+    try {
+      await fetch(`/api/events/${eventId}/dismiss`, { method: 'POST' });
+    } catch {
+      // ignore network error; local item already faded out
+    }
+  });
+
   function showVipBanner(guest) {
+    clearTimeout(vipFadeTimer);
     const banner = $('vipBanner');
+    banner.classList.remove('fading-out');
+    $('btnDismissVip').disabled = false;
+    $('btnDismissVip').textContent = '✓ 已介紹完畢';
     $('vipBannerTitle').textContent = `${guest.name}（${guest.category}）已抵達會場！`;
     $('vipBannerDesc').textContent = [
       guest.organization ? `${guest.organization}${guest.title ? ' / ' + guest.title : ''}` : null,
@@ -224,7 +277,14 @@
   }
 
   $('btnDismissVip').addEventListener('click', () => {
-    $('vipBanner').classList.remove('show');
+    const banner = $('vipBanner');
+    $('btnDismissVip').disabled = true;
+    banner.classList.add('fading-out');
+    clearTimeout(vipFadeTimer);
+    vipFadeTimer = setTimeout(() => {
+      banner.classList.remove('show', 'fading-out');
+      $('btnDismissVip').disabled = false;
+    }, 1000);
   });
 
   // ===== 資料載入 =====
@@ -340,6 +400,8 @@
           renderTable();
         } else if (data.type === 'guests_updated') {
           loadAllData();
+        } else if (data.type === 'event_dismissed' && data.eventId) {
+          fadeOutAndRemoveEvent(data.eventId);
         } else if (data.type === 'settings_updated' && data.settings) {
           $('staffEventName').textContent = `${data.settings.event_name} · 工作人員看板`;
         }

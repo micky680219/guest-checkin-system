@@ -232,7 +232,7 @@ function serveStaticFile(res, filePath) {
   const ext = path.extname(filePath).toLowerCase();
   res.writeHead(200, {
     'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
+    'Cache-Control': ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=300'
   });
   fs.createReadStream(filePath).pipe(res);
 }
@@ -327,6 +327,16 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/api/events/recent') {
       const limit = Number(parsedUrl.searchParams.get('limit') || 50);
       return sendJson(res, 200, { events: db.getRecentEvents(limit) });
+    }
+
+    // 標記即時簽到通知為「已介紹完畢」並同步所有工作人員看板
+    const dismissEventMatch = pathname.match(/^\/api\/events\/(\d+)\/dismiss$/);
+    if (method === 'POST' && dismissEventMatch) {
+      const eventId = Number(dismissEventMatch[1]);
+      const dismissed = db.dismissEvent(eventId);
+      if (!dismissed) return sendJson(res, 404, { error: '找不到此通知紀錄' });
+      broadcastToStaff({ type: 'event_dismissed', eventId });
+      return sendJson(res, 200, { ok: true, eventId });
     }
 
     // 前台名單模糊搜尋（遮罩敏感個資）

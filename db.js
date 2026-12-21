@@ -39,6 +39,7 @@ db.exec(`
     event_type TEXT NOT NULL,
     message TEXT NOT NULL,
     payload TEXT DEFAULT '{}',
+    dismissed INTEGER DEFAULT 0,
     created_at TEXT NOT NULL
   );
 
@@ -51,6 +52,12 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_guests_category ON guests(category);
   CREATE INDEX IF NOT EXISTS idx_guests_name ON guests(name);
 `);
+
+// 相容既有資料庫：補上 dismissed 欄位
+const eventCols = db.prepare('PRAGMA table_info(checkin_events)').all();
+if (!eventCols.some((c) => c.name === 'dismissed')) {
+  db.exec('ALTER TABLE checkin_events ADD COLUMN dismissed INTEGER DEFAULT 0;');
+}
 
 const DEFAULT_SETTINGS = {
   event_name: '2026 年度來賓簽到系統',
@@ -395,6 +402,7 @@ function addEvent(guestId, eventType, message, payload = {}) {
 function getRecentEvents(limit = 50) {
   const rows = db.prepare(`
     SELECT * FROM checkin_events
+    WHERE COALESCE(dismissed, 0) = 0
     ORDER BY id DESC
     LIMIT ?
   `).all(Number(limit));
@@ -408,6 +416,13 @@ function getRecentEvents(limit = 50) {
     }
     return { ...row, payload };
   });
+}
+
+function dismissEvent(id) {
+  const existing = db.prepare('SELECT * FROM checkin_events WHERE id = ?').get(Number(id));
+  if (!existing) return null;
+  db.prepare('UPDATE checkin_events SET dismissed = 1 WHERE id = ?').run(Number(id));
+  return existing;
 }
 
 module.exports = {
@@ -425,5 +440,6 @@ module.exports = {
   updateGuest,
   deleteGuest,
   addEvent,
-  getRecentEvents
+  getRecentEvents,
+  dismissEvent
 };

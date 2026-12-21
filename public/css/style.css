@@ -610,6 +610,14 @@ button, input, select, textarea {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  opacity: 1;
+  transition: opacity 1s ease, transform 1s ease;
+}
+
+.vip-banner.fading-out {
+  opacity: 0;
+  transform: translateY(-8px);
+  pointer-events: none;
 }
 
 @keyframes slideDown {
@@ -731,7 +739,10 @@ tr.row-flash td {
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 1s ease, transform 1s ease;
 }
 
 .feed-item.new-item {
@@ -741,6 +752,19 @@ tr.row-flash td {
 .feed-item.vip-item {
   background: #fffbeb;
   border-left: 4px solid #f59e0b;
+}
+
+.feed-item.fading-out {
+  opacity: 0;
+  transform: translateX(18px);
+  pointer-events: none;
+}
+
+.feed-item-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 2px;
 }
 
 .feed-time {
