@@ -1,0 +1,13 @@
+{
+  "name": "guest-checkin-system",
+  "version": "1.0.0",
+  "description": "即時來賓簽到系統：支援前台簽到上傳與工作人員 WebSocket 即時接收",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}

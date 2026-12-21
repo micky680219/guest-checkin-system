@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>會場工作人員即時看板</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" style="background:linear-gradient(135deg,#059669,#2563eb);">控</div>
+        <div>
+          <h1 id="staffEventName">會場工作人員即時看板</h1>
+          <p id="staffSubtitle">前台簽到即時同步接收、VIP 提醒與名單管理</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="status-pill reconnecting" id="wsStatusPill" title="WebSocket 即時連線狀態">
+          <span class="status-dot"></span>
+          <span id="wsStatusText">連線中...</span>
+          <span id="onlineStaffBadge" style="opacity:0.8;"></span>
+        </div>
+        <button class="btn btn-sm" id="btnToggleSound" type="button">🔊 提示音：開</button>
+        <button class="btn btn-sm" id="btnDesktopNotify" type="button">🔔 桌面通知</button>
+        <button class="btn btn-sm" id="btnStaffQr" type="button">會場 QR Code</button>
+        <button class="btn btn-sm" id="btnOpenImport" type="button">匯入 CSV</button>
+        <a class="btn btn-sm" href="/api/guests/export">匯出 CSV</a>
+        <button class="btn btn-sm" id="btnOpenSettings" type="button">設定 / Webhook</button>
+        <a class="btn btn-sm btn-primary" href="/" target="_blank" rel="noopener">開啟前台頁 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIP / 貴賓即時到達醒目提醒橫幅 -->
+    <div class="vip-banner" id="vipBanner">
+      <div>
+        <div style="font-size:0.82rem; font-weight:800; color:#b45309; letter-spacing:0.5px;">★ 貴賓即時到場提醒</div>
+        <div id="vipBannerTitle" style="font-size:1.25rem; font-weight:800; color:#78350f; margin-top:2px;"></div>
+        <div id="vipBannerDesc" style="font-size:0.9rem; color:#92400e; margin-top:2px;"></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-sm" id="btnDismissVip" type="button" style="background:#fff; border-color:#f59e0b; color:#92400e;">已知悉，關閉提醒</button>
+      </div>
+    </div>
+
+    <!-- 即時統計 KPI -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">預期總名單人數</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub">含預先名單與現場臨時登記</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">已報到人數 / 報到率</div>
+        <div class="kpi-value" style="color:var(--success);">
+          <span id="kpiCheckedIn">0</span>
+          <span style="font-size:1rem; font-weight:700; color:var(--text-muted);" id="kpiRate">(0%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="kpiProgress" style="width:0%;"></div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">尚未報到人數</div>
+        <div class="kpi-value" style="color:var(--text-secondary);" id="kpiPending">0</div>
+        <div class="kpi-sub">可於下方名單一鍵手動補簽</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">VIP 貴賓報到進度</div>
+        <div class="kpi-value" style="color:#b45309;">
+          <span id="kpiVipChecked">0</span>
+          <span style="font-size:1rem; font-weight:600; color:var(--text-muted);">/ <span id="kpiVipTotal">0</span></span>
+        </div>
+        <div class="kpi-sub">VIP 抵達將觸發專屬醒目提醒</div>
+      </div>
+    </section>
+
+    <!-- 主區塊：左側名單管理 + 右側即時通知流 -->
+    <section class="staff-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">來賓名單即時管理</div>
+            <div style="font-size:0.8rem; color:var(--text-muted);">前台完成簽到後自動置頂高亮顯示</div>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnAddGuest" type="button">+ 新增名單</button>
+        </div>
+
+        <div class="filter-bar">
+          <input class="input" id="filterSearch" placeholder="搜尋姓名、單位、職稱、電話、報到碼或備註..." />
+          <select class="select" id="filterStatus">
+            <option value="all">全部狀態</option>
+            <option value="checked_in">已報到</option>
+            <option value="pending">尚未報到</option>
+          </select>
+          <select class="select" id="filterCategory">
+            <option value="all">全部身分別</option>
+            <option value="VIP">VIP</option>
+            <option value="講者">講者</option>
+            <option value="媒體">媒體</option>
+            <option value="一般來賓">一般來賓</option>
+            <option value="工作人員">工作人員</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>狀態</th>
+                <th>來賓資訊</th>
+                <th>身分別</th>
+                <th>聯絡方式 / 備註</th>
+                <th>報到時間與方式</th>
+                <th>留存</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="guestTableBody">
+              <tr><td colspan="7" class="empty-state">載入名單中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 右側：即時簽到動態流 -->
+      <aside class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">即時簽到動態通知</div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">毫秒級推播最新進場紀錄</div>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btnTestSound" type="button" title="測試音效">試聽音效</button>
+        </div>
+        <div class="feed-list" id="liveFeedList">
+          <div class="empty-state">尚無簽到動態，等待前台來賓報到...</div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- 新增／編輯來賓彈窗 -->
+  <div class="modal-backdrop" id="guestModal">
+    <div class="modal">
+      <div class="modal-header">
+        <strong id="guestModalTitle">新增預先名單</strong>
+        <button class="btn btn-sm btn-ghost" data-close-modal="guestModal" type="button">✕</button>
+      </div>
+      <form id="guestForm">
+        <div class="modal-body">
+          <input type="hidden" id="mGuestId" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">姓名 <span class="req">*</span></label>
+              <input class="input" id="mName" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">報到碼（留空自動產生）</label>
+              <input class="input mono" id="mCode" placeholder="例如：VIP-008" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">公司／單位</label>
+              <input class="input" id="mOrg" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">職稱</label>
+              <input class="input" id="mTitle" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">聯絡電話</label>
+              <input class="input" id="mPhone" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input class="input" id="mEmail" type="email" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">身分別</label>
+              <select class="select" id="mCategory">
+                <option value="一般來賓">一般來賓</option>
+                <option value="VIP">VIP</option>
+                <option value="講者">講者</option>
+                <option value="媒體">媒體</option>
+                <option value="工作人員">工作人員</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label class="form-label">備註（接待提醒、座位、餐飲需求）</label>
+              <textarea class="textarea" id="mNotes"></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn" data-close-modal="guestModal" type="button">取消</button>
+          <button class="btn btn-primary" type="submit">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 匯入 CSV 彈窗 -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <div class="modal-header">
+        <strong>批次匯入預先來賓名單 (CSV)</strong>
+        <button class="btn btn-sm btn-ghost" data-close-modal="importModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:10px;">
+          請選擇 UTF-8 CSV 檔案，或直接貼上資料。第一列須包含標題（如：<code>編號,姓名,公司/單位,職稱,電話,Email,身分別,備註</code>）。
+        </p>
+        <div style="margin-bottom:12px;">
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+        </div>
+        <textarea class="textarea mono" id="csvTextArea" style="min-height:160px;" placeholder="編號,姓名,公司/單位,職稱,電話,Email,身分別,備註&#10;VIP-101,周明軒,台灣智慧雲端,董事長,0910-123-456,mh@example.com,VIP,主桌貴賓"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="importModal" type="button">取消</button>
+        <button class="btn btn-primary" id="btnSubmitImport" type="button">開始匯入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 系統與通訊軟體 Webhook 設定彈窗 -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <strong>活動設定與通訊軟體推播 (Webhook)</strong>
+        <button class="btn btn-sm btn-ghost" data-close-modal="settingsModal" type="button">✕</button>
+      </div>
+      <form id="settingsForm">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label">活動名稱</label>
+              <input class="input" id="sEventName" required />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">前台簽到提示副標題</label>
+              <input class="input" id="sEventSubtitle" />
+            </div>
+            <div class="form-group full">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" id="sRequireSig" />
+                <span style="font-size:0.9rem; font-weight:600;">前台簽到強制要求手寫電子簽名</span>
+              </label>
+            </div>
+          </div>
+
+          <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+          <div style="font-weight:700; margin-bottom:10px;">外部通訊軟體即時推播（選填）</div>
+
+          <div class="form-grid">
+            <div class="form-group full">
+              <label class="form-label">推播平台類型</label>
+              <select class="select" id="sWebhookType">
+                <option value="generic">通用 JSON Webhook（Make / Zapier / n8n / 自建系統）</option>
+                <option value="slack">Slack Incoming Webhook</option>
+                <option value="discord">Discord Webhook</option>
+                <option value="line_messaging">LINE Messaging API (Push Message)</option>
+              </select>
+            </div>
+            <div class="form-group full" id="webhookUrlRow">
+              <label class="form-label">Webhook URL</label>
+              <input class="input mono" id="sWebhookUrl" placeholder="https://hooks.slack.com/services/..." />
+            </div>
+            <div class="form-group full" id="lineTokenRow" style="display:none;">
+              <label class="form-label">LINE Channel Access Token</label>
+              <input class="input mono" id="sWebhookToken" placeholder="請貼上長期 Channel Access Token" />
+            </div>
+            <div class="form-group full" id="lineTargetRow" style="display:none;">
+              <label class="form-label">LINE 接收對象 ID（Group ID 或 User ID）</label>
+              <input class="input mono" id="sWebhookTarget" placeholder="Cxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+            </div>
+            <div class="form-group full">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" id="sWebhookVipOnly" />
+                <span style="font-size:0.9rem; font-weight:600;">僅在「VIP 貴賓」簽到時發送外部推播</span>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between;">
+          <button class="btn" id="btnTestWebhook" type="button">發送測試推播</button>
+          <div style="display:flex; gap:8px;">
+            <button class="btn" data-close-modal="settingsModal" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">儲存設定</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 會場 QR Code 彈窗 -->
+  <div class="modal-backdrop" id="staffQrModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <strong>會場前台簽到 QR Code</strong>
+        <button class="btn btn-sm btn-ghost" data-close-modal="staffQrModal" type="button">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div class="qr-preview-box">
+          <img id="staffQrImg" width="220" height="220" alt="會場簽到 QR Code" style="display:block;" />
+        </div>
+        <div id="staffVenueLinks" style="font-size:0.84rem; color:var(--text-secondary); margin-top:8px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close-modal="staffQrModal" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 圖片／簽名大圖預覽彈窗 -->
+  <div class="modal-backdrop" id="previewModal">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <strong id="previewTitle">留存資料預覽</strong>
+        <button class="btn btn-sm btn-ghost" data-close-modal="previewModal" type="button">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <img id="previewImg" alt="預覽圖" style="max-width:100%; border-radius:10px; border:1px solid var(--border);" />
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/js/staff.js"></script>
+</body>
+</html>

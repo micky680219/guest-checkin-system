@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>來賓前台簽到系統</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">簽</div>
+        <div>
+          <h1 id="eventName">2026 年度來賓簽到系統</h1>
+          <p id="eventSubtitle">請填寫資料、搜尋預先名單或掃描 QR Code 完成報到</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="btnShowVenueQr" type="button">顯示簽到 QR Code</button>
+        <a class="btn btn-primary" href="/staff" target="_blank" rel="noopener">工作人員即時看板 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="kiosk-container">
+    <div class="card" id="checkinCard">
+      <div class="card-body">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="form" type="button">1. 現場填寫簽到</button>
+          <button class="tab-btn" data-tab="search" type="button">2. 預先名單報到</button>
+          <button class="tab-btn" data-tab="qr" type="button">3. QR Code 報到</button>
+        </div>
+
+        <!-- Tab 1: 現場表單 -->
+        <section class="tab-panel active" id="tab-form">
+          <form id="walkinForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="fName">姓名 <span class="req">*</span></label>
+                <input class="input" id="fName" name="name" placeholder="請輸入您的姓名" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fCategory">身分別</label>
+                <select class="select" id="fCategory" name="category">
+                  <option value="一般來賓">一般來賓</option>
+                  <option value="VIP">VIP 貴賓</option>
+                  <option value="講者">講者</option>
+                  <option value="媒體">媒體</option>
+                  <option value="工作人員">工作人員</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fOrg">公司／單位</label>
+                <input class="input" id="fOrg" name="organization" placeholder="例：星辰科技股份有限公司" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fTitle">職稱</label>
+                <input class="input" id="fTitle" name="title" placeholder="例：專案經理" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fPhone">聯絡電話</label>
+                <input class="input" id="fPhone" name="phone" type="tel" placeholder="09xx-xxx-xxx" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="fEmail">Email</label>
+                <input class="input" id="fEmail" name="email" type="email" placeholder="name@example.com" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label" for="fNotes">備註（如飲食需求、同行人數、接待需求）</label>
+                <textarea class="textarea" id="fNotes" name="notes" placeholder="選填，送出後將即時顯示於工作人員看板"></textarea>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- Tab 2: 預先名單快速搜尋報到 -->
+        <section class="tab-panel" id="tab-search">
+          <div class="form-group">
+            <label class="form-label" for="kioskSearchInput">搜尋預先名單（姓名、公司／單位、電話後三碼或報到碼）</label>
+            <input class="input" id="kioskSearchInput" placeholder="輸入關鍵字，例如：林志明、星辰、VIP-001..." autocomplete="off" />
+          </div>
+          <div id="selectedGuestBanner" style="display:none; margin-top:12px;" class="sub-panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div>
+                <div style="font-size:0.8rem; color:var(--text-muted);">已選取預先名單來賓</div>
+                <div id="selectedGuestTitle" style="font-weight:700; font-size:1.05rem;"></div>
+              </div>
+              <button class="btn btn-sm" id="btnClearSelected" type="button">重新選擇</button>
+            </div>
+          </div>
+          <div id="kioskSearchResults" class="search-result-list">
+            <div class="empty-state">請輸入姓名、單位或報到碼查詢預先名單（範例名單已內建：林志明、陳雅婷、張建宏、王詩涵、李冠宇）</div>
+          </div>
+        </section>
+
+        <!-- Tab 3: QR Code 掃描／輸入報到碼 -->
+        <section class="tab-panel" id="tab-qr">
+          <div class="scanner-box" id="scannerBox">
+            <video id="qrVideo" playsinline muted style="display:none;"></video>
+            <div id="scannerPlaceholder" style="text-align:center; padding:16px;">
+              <div style="font-weight:700; margin-bottom:6px;">掃描來賓電子憑證 QR Code</div>
+              <div style="font-size:0.82rem; opacity:0.85;">可使用平板／筆電鏡頭掃描，或直接以 USB 掃碼槍／手動輸入報到碼</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="btn btn-primary" id="btnStartScan" type="button">開啟鏡頭掃描</button>
+            <button class="btn" id="btnStopScan" type="button" style="display:none;">停止鏡頭</button>
+            <span id="scannerStatus" style="font-size:0.84rem; color:var(--text-muted); align-self:center;"></span>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="qrCodeInput">報到碼（掃碼槍掃入後按 Enter 即可完成簽到）</label>
+            <div style="display:flex; gap:8px;">
+              <input class="input mono" id="qrCodeInput" placeholder="例如：VIP-001" autocomplete="off" />
+              <button class="btn btn-success" id="btnLookupCode" type="button">核銷報到</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 選填：電子簽名板與現場拍照 -->
+        <section class="extras-section">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.94rem;">附加留存資料（電子簽名板 / 現場拍照）</strong>
+            <span id="sigHint" style="font-size:0.8rem; color:var(--text-muted);">選填，上傳後工作人員看板可即時檢視</span>
+          </div>
+          <div class="extras-grid">
+            <div class="sub-panel">
+              <div class="sub-panel-header">
+                <span>電子簽名板</span>
+                <button class="btn btn-sm" id="btnClearSig" type="button">清除重簽</button>
+              </div>
+              <canvas id="signatureCanvas" class="signature-canvas" width="360" height="150"></canvas>
+            </div>
+            <div class="sub-panel">
+              <div class="sub-panel-header">
+                <span>現場拍照留存</span>
+                <button class="btn btn-sm" id="btnClearPhoto" type="button" style="display:none;">移除照片</button>
+              </div>
+              <div class="photo-box" id="photoBox">
+                <span id="photoPlaceholder">尚未拍照或上傳</span>
+                <video id="cameraVideo" playsinline muted style="display:none;"></video>
+                <img id="photoPreview" alt="來賓照片預覽" style="display:none;" />
+              </div>
+              <div class="photo-actions">
+                <button class="btn btn-sm" id="btnOpenCamera" type="button">開啟相機</button>
+                <button class="btn btn-sm btn-primary" id="btnCapturePhoto" type="button" style="display:none;">拍照</button>
+                <label class="btn btn-sm" style="cursor:pointer;">
+                  上傳照片
+                  <input type="file" id="photoFileInput" accept="image/*" capture="user" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 送出按鈕 -->
+        <div id="submitArea" style="margin-top:22px; display:flex; justify-content:flex-end; gap:10px;">
+          <button class="btn btn-primary btn-lg" id="btnSubmitCheckin" type="button" style="width:100%;">
+            確認簽到並即時通知會場工作人員
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 簽到成功回饋卡片 -->
+    <div class="card" id="successCard" style="display:none;">
+      <div class="card-body">
+        <div class="success-panel" id="successPanel">
+          <div class="success-icon">✓</div>
+          <h2 id="successTitle" style="font-size:1.5rem; margin-bottom:6px;">報到完成！</h2>
+          <p id="successSub" style="color:var(--text-secondary); margin-bottom:14px;"></p>
+          <div id="successMeta" style="display:inline-flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:14px;"></div>
+          <div class="qr-preview-box">
+            <img id="successPassQr" alt="個人電子報到證 QR Code" width="160" height="160" style="display:block;" />
+            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:6px;">個人電子報到證 QR Code</div>
+          </div>
+          <div style="margin-top:16px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <a class="btn" id="btnOpenPass" href="#" target="_blank" rel="noopener">開啟電子報到證</a>
+            <button class="btn btn-primary btn-lg" id="btnNextGuest" type="button">下一位來賓簽到</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 會場前台 QR Code 彈窗 -->
+  <div class="modal-backdrop" id="venueQrModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <strong>掃描 QR Code 進入前台簽到</strong>
+        <button class="btn btn-sm btn-ghost" data-close-modal="venueQrModal" type="button">✕</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div class="qr-preview-box">
+          <img id="venueQrImg" alt="會場簽到 QR Code" width="220" height="220" style="display:block;" />
+        </div>
+        <div id="venueUrlText" class="mono" style="word-break:break-all; color:var(--text-secondary); margin-top:8px;"></div>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">
+          來賓手機連上同一會場 Wi-Fi 後掃描即可直接填寫簽到，資料將即時同步至工作人員看板。
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close-modal="venueQrModal" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/js/checkin.js"></script>
+</body>
+</html>
