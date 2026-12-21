@@ -271,8 +271,12 @@ const server = http.createServer(async (req, res) => {
   const method = req.method;
 
   try {
-    // 頁面路由
-    if (method === 'GET' && pathname === '/') {
+    // 頁面路由（同時支援 HEAD 供雲端健康檢查使用）
+    if ((method === 'GET' || method === 'HEAD') && pathname === '/') {
+      if (method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end();
+      }
       return serveStaticFile(res, path.join(PUBLIC_DIR, 'index.html'));
     }
     if (method === 'GET' && (pathname === '/staff' || pathname === '/staff/')) {
@@ -299,8 +303,12 @@ const server = http.createServer(async (req, res) => {
 
     // ===== API 路由 =====
 
-    // 雲端健康檢查端點（Render / Railway / Zeabur）
-    if (method === 'GET' && pathname === '/healthz') {
+    // 雲端健康檢查端點（Render / Railway / Zeabur，支援 GET 與 HEAD）
+    if ((method === 'GET' || method === 'HEAD') && pathname === '/healthz') {
+      if (method === 'HEAD') {
+        res.writeHead(200);
+        return res.end();
+      }
       return sendJson(res, 200, { ok: true });
     }
 
