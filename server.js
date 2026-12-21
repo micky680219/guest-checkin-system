@@ -564,21 +564,7 @@ const server = http.createServer(async (req, res) => {
     // ===== 核心 API：前台簽到上傳資料 =====
     if (method === 'POST' && pathname === '/api/checkin') {
       const body = await parseJsonBody(req);
-      const settings = db.getSettings();
       const checkinMethod = ['form', 'search', 'qrcode', 'staff'].includes(body.method) ? body.method : 'form';
-
-      let signatureUrl = '';
-      let photoUrl = '';
-      if (body.signatureData) {
-        signatureUrl = saveDataUrlImage(body.signatureData, 'sig');
-      }
-      if (body.photoData) {
-        photoUrl = saveDataUrlImage(body.photoData, 'photo');
-      }
-
-      if (settings.require_signature === 'true' && !signatureUrl && checkinMethod !== 'staff') {
-        return sendJson(res, 400, { error: '本次活動要求來賓完成電子簽名' });
-      }
 
       let existing = null;
       if (body.guestId) {
@@ -601,9 +587,7 @@ const server = http.createServer(async (req, res) => {
           notes: body.notes !== undefined && body.notes !== '' ? body.notes : existing.notes,
           status: 'checked_in',
           checkin_method: alreadyCheckedIn ? existing.checkin_method : checkinMethod,
-          checked_in_at: alreadyCheckedIn ? existing.checked_in_at : now,
-          signature_url: signatureUrl || existing.signature_url,
-          photo_url: photoUrl || existing.photo_url
+          checked_in_at: alreadyCheckedIn ? existing.checked_in_at : now
         });
       } else {
         if (!body.name || !String(body.name).trim()) {
@@ -619,9 +603,7 @@ const server = http.createServer(async (req, res) => {
           notes: body.notes || '',
           status: 'checked_in',
           checkin_method: checkinMethod,
-          checked_in_at: now,
-          signature_url: signatureUrl,
-          photo_url: photoUrl
+          checked_in_at: now
         });
       }
 

@@ -117,12 +117,11 @@
                 <th>身分別</th>
                 <th>聯絡方式 / 備註</th>
                 <th>報到時間與方式</th>
-                <th>留存</th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody id="guestTableBody">
-              <tr><td colspan="7" class="empty-state">載入名單中...</td></tr>
+              <tr><td colspan="6" class="empty-state">載入名單中...</td></tr>
             </tbody>
           </table>
         </div>
@@ -245,12 +244,6 @@
               <label class="form-label">前台簽到提示副標題</label>
               <input class="input" id="sEventSubtitle" />
             </div>
-            <div class="form-group full">
-              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-                <input type="checkbox" id="sRequireSig" />
-                <span style="font-size:0.9rem; font-weight:600;">前台簽到強制要求手寫電子簽名</span>
-              </label>
-            </div>
           </div>
 
           <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
@@ -316,20 +309,7 @@
     </div>
   </div>
 
-  <!-- 圖片／簽名大圖預覽彈窗 -->
-  <div class="modal-backdrop" id="previewModal">
-    <div class="modal" style="max-width:520px;">
-      <div class="modal-header">
-        <strong id="previewTitle">留存資料預覽</strong>
-        <button class="btn btn-sm btn-ghost" data-close-modal="previewModal" type="button">✕</button>
-      </div>
-      <div class="modal-body" style="text-align:center;">
-        <img id="previewImg" alt="預覽圖" style="max-width:100%; border-radius:10px; border:1px solid var(--border);" />
-      </div>
-    </div>
-  </div>
-
   <div class="toast-container" id="toastContainer"></div>
-  <script src="/js/staff.js?v=3"></script>
+  <script src="/js/staff.js?v=4"></script>
 </body>
 </html>

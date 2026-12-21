@@ -128,7 +128,7 @@
     const tbody = $('guestTableBody');
 
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state">目前沒有符合篩選條件的來賓資料</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">目前沒有符合篩選條件的來賓資料</td></tr>';
       return;
     }
 
@@ -160,21 +160,6 @@
               ? `<div style="font-weight:600; font-variant-numeric:tabular-nums;">${formatTime(g.checked_in_at)}</div>
                  <div class="guest-sub">${formatMethod(g.checkin_method)}</div>`
               : '<span class="guest-sub">-</span>'}
-          </td>
-          <td>
-            <div style="display:flex; gap:6px; align-items:center;">
-              ${g.signature_url
-                ? `<button class="thumb-btn" type="button" data-preview="${escapeHtml(g.signature_url)}" data-preview-title="${escapeHtml(g.name)} - 電子簽名" title="檢視電子簽名">
-                     <img src="${escapeHtml(g.signature_url)}" alt="簽名" />
-                   </button>`
-                : ''}
-              ${g.photo_url
-                ? `<button class="thumb-btn" type="button" data-preview="${escapeHtml(g.photo_url)}" data-preview-title="${escapeHtml(g.name)} - 現場照片" title="檢視現場照片">
-                     <img src="${escapeHtml(g.photo_url)}" alt="照片" />
-                   </button>`
-                : ''}
-              ${!g.signature_url && !g.photo_url ? '<span class="guest-sub">-</span>' : ''}
-            </div>
           </td>
           <td>
             <div style="display:flex; gap:5px; flex-wrap:wrap;">
@@ -434,14 +419,6 @@
   $('filterCategory').addEventListener('change', renderTable);
 
   $('guestTableBody').addEventListener('click', async (e) => {
-    const previewBtn = e.target.closest('[data-preview]');
-    if (previewBtn) {
-      $('previewImg').src = previewBtn.dataset.preview;
-      $('previewTitle').textContent = previewBtn.dataset.previewTitle || '留存預覽';
-      $('previewModal').classList.add('open');
-      return;
-    }
-
     const actionBtn = e.target.closest('[data-action]');
     if (!actionBtn) return;
     const id = Number(actionBtn.dataset.id);
@@ -569,7 +546,6 @@
     const { settings } = await res.json();
     $('sEventName').value = settings.event_name || '';
     $('sEventSubtitle').value = settings.event_subtitle || '';
-    $('sRequireSig').checked = settings.require_signature === 'true';
     $('sWebhookType').value = settings.webhook_type || 'generic';
     $('sWebhookUrl').value = settings.webhook_url || '';
     $('sWebhookToken').value = settings.webhook_token || '';
@@ -583,7 +559,6 @@
     const payload = {
       event_name: $('sEventName').value.trim(),
       event_subtitle: $('sEventSubtitle').value.trim(),
-      require_signature: String($('sRequireSig').checked),
       webhook_type: $('sWebhookType').value,
       webhook_url: $('sWebhookUrl').value.trim(),
       webhook_token: $('sWebhookToken').value.trim(),
@@ -626,7 +601,7 @@
     const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
     const ok = confirm(
       `確定要「刪除此簽到簿並匯出 CSV」嗎？\n\n` +
-      `系統將先下載完整簽到名單檔案（${ymd}.csv），接著清空目前所有來賓名單、即時通知與留存簽名／照片，此操作無法復原。`
+      `系統將先下載完整簽到名單檔案（${ymd}.csv），接著清空目前所有來賓名單與即時通知，此操作無法復原。`
     );
     if (!ok) return;
 

@@ -117,42 +117,6 @@
           </div>
         </section>
 
-        <!-- 選填：電子簽名板與現場拍照 -->
-        <section class="extras-section">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <strong style="font-size:0.94rem;">附加留存資料（電子簽名板 / 現場拍照）</strong>
-            <span id="sigHint" style="font-size:0.8rem; color:var(--text-muted);">選填，上傳後工作人員看板可即時檢視</span>
-          </div>
-          <div class="extras-grid">
-            <div class="sub-panel">
-              <div class="sub-panel-header">
-                <span>電子簽名板</span>
-                <button class="btn btn-sm" id="btnClearSig" type="button">清除重簽</button>
-              </div>
-              <canvas id="signatureCanvas" class="signature-canvas" width="360" height="150"></canvas>
-            </div>
-            <div class="sub-panel">
-              <div class="sub-panel-header">
-                <span>現場拍照留存</span>
-                <button class="btn btn-sm" id="btnClearPhoto" type="button" style="display:none;">移除照片</button>
-              </div>
-              <div class="photo-box" id="photoBox">
-                <span id="photoPlaceholder">尚未拍照或上傳</span>
-                <video id="cameraVideo" playsinline muted style="display:none;"></video>
-                <img id="photoPreview" alt="來賓照片預覽" style="display:none;" />
-              </div>
-              <div class="photo-actions">
-                <button class="btn btn-sm" id="btnOpenCamera" type="button">開啟相機</button>
-                <button class="btn btn-sm btn-primary" id="btnCapturePhoto" type="button" style="display:none;">拍照</button>
-                <label class="btn btn-sm" style="cursor:pointer;">
-                  上傳照片
-                  <input type="file" id="photoFileInput" accept="image/*" capture="user" hidden />
-                </label>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <!-- 送出按鈕 -->
         <div id="submitArea" style="margin-top:22px; display:flex; justify-content:flex-end; gap:10px;">
           <button class="btn btn-primary btn-lg" id="btnSubmitCheckin" type="button" style="width:100%;">
@@ -206,6 +170,6 @@
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
-  <script src="/js/checkin.js"></script>
+  <script src="/js/checkin.js?v=2"></script>
 </body>
 </html>

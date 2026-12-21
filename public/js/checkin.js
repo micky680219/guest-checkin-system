@@ -1,10 +1,6 @@
 (() => {
   let activeTab = 'form';
   let selectedGuest = null;
-  let requireSignature = false;
-  let hasSignature = false;
-  let photoDataUrl = '';
-  let cameraStream = null;
   let qrStream = null;
   let qrScanTimer = null;
   let venueUrl = window.location.origin;
@@ -46,11 +42,6 @@
         document.title = `${info.eventName} - 前台簽到`;
       }
       if (info.eventSubtitle) $('eventSubtitle').textContent = info.eventSubtitle;
-      requireSignature = Boolean(info.requireSignature);
-      if (requireSignature) {
-        $('sigHint').textContent = '本次活動規定：送出前請先完成電子簽名';
-        $('sigHint').style.color = '#dc2626';
-      }
       venueUrl = info.primaryCheckinUrl || window.location.origin;
     } catch {
       // ignore
@@ -119,7 +110,7 @@
                 ${isSelected ? '已選取' : '選取'}
               </button>
               <button class="btn btn-sm btn-success" type="button" data-action="instant">
-                ${checked ? '更新簽到' : '一鍵簽到'}
+                ${checked ? '已報到' : '一鍵簽到'}
               </button>
             </div>
           </div>
@@ -246,155 +237,10 @@
   $('btnStartScan').addEventListener('click', startQrScanner);
   $('btnStopScan').addEventListener('click', stopQrScanner);
 
-  // ===== 電子簽名板 =====
-  const sigCanvas = $('signatureCanvas');
-  const sigCtx = sigCanvas.getContext('2d');
-  let drawing = false;
-
-  function initSigCanvas() {
-    sigCtx.fillStyle = '#ffffff';
-    sigCtx.fillRect(0, 0, sigCanvas.width, sigCanvas.height);
-    sigCtx.strokeStyle = '#0f172a';
-    sigCtx.lineWidth = 2.6;
-    sigCtx.lineCap = 'round';
-    sigCtx.lineJoin = 'round';
-    hasSignature = false;
-  }
-
-  function getCanvasPos(e) {
-    const rect = sigCanvas.getBoundingClientRect();
-    const scaleX = sigCanvas.width / rect.width;
-    const scaleY = sigCanvas.height / rect.height;
-    return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY
-    };
-  }
-
-  sigCanvas.addEventListener('pointerdown', (e) => {
-    drawing = true;
-    sigCanvas.setPointerCapture(e.pointerId);
-    const pos = getCanvasPos(e);
-    sigCtx.beginPath();
-    sigCtx.moveTo(pos.x, pos.y);
-  });
-
-  sigCanvas.addEventListener('pointermove', (e) => {
-    if (!drawing) return;
-    const pos = getCanvasPos(e);
-    sigCtx.lineTo(pos.x, pos.y);
-    sigCtx.stroke();
-    hasSignature = true;
-  });
-
-  const endDraw = () => { drawing = false; };
-  sigCanvas.addEventListener('pointerup', endDraw);
-  sigCanvas.addEventListener('pointercancel', endDraw);
-  $('btnClearSig').addEventListener('click', initSigCanvas);
-  initSigCanvas();
-
-  // ===== 現場拍照／上傳照片 =====
-  function stopCamera() {
-    if (cameraStream) {
-      cameraStream.getTracks().forEach((t) => t.stop());
-      cameraStream = null;
-    }
-    $('cameraVideo').style.display = 'none';
-    $('btnCapturePhoto').style.display = 'none';
-    $('btnOpenCamera').textContent = '開啟相機';
-  }
-
-  function setPhotoPreview(dataUrl) {
-    photoDataUrl = dataUrl;
-    if (dataUrl) {
-      $('photoPreview').src = dataUrl;
-      $('photoPreview').style.display = 'block';
-      $('photoPlaceholder').style.display = 'none';
-      $('btnClearPhoto').style.display = 'inline-flex';
-    } else {
-      $('photoPreview').style.display = 'none';
-      $('photoPlaceholder').style.display = 'block';
-      $('btnClearPhoto').style.display = 'none';
-    }
-  }
-
-  $('btnOpenCamera').addEventListener('click', async () => {
-    if (cameraStream) {
-      stopCamera();
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('瀏覽器不支援直接開啟相機，請使用「上傳照片」', 'error');
-      return;
-    }
-    try {
-      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-      const video = $('cameraVideo');
-      video.srcObject = cameraStream;
-      await video.play();
-      video.style.display = 'block';
-      $('photoPlaceholder').style.display = 'none';
-      $('photoPreview').style.display = 'none';
-      $('btnCapturePhoto').style.display = 'inline-flex';
-      $('btnOpenCamera').textContent = '關閉相機';
-    } catch (err) {
-      showToast(`無法開啟相機：${err.message}`, 'error');
-    }
-  });
-
-  $('btnCapturePhoto').addEventListener('click', () => {
-    const video = $('cameraVideo');
-    const c = document.createElement('canvas');
-    const maxW = 640;
-    const ratio = video.videoWidth ? Math.min(1, maxW / video.videoWidth) : 1;
-    c.width = (video.videoWidth || 640) * ratio;
-    c.height = (video.videoHeight || 480) * ratio;
-    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-    const jpeg = c.toDataURL('image/jpeg', 0.82);
-    stopCamera();
-    setPhotoPreview(jpeg);
-    showToast('已完成現場拍照', 'success');
-  });
-
-  $('photoFileInput').addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        const maxW = 720;
-        const ratio = Math.min(1, maxW / img.width);
-        c.width = img.width * ratio;
-        c.height = img.height * ratio;
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        stopCamera();
-        setPhotoPreview(c.toDataURL('image/jpeg', 0.82));
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-
-  $('btnClearPhoto').addEventListener('click', () => {
-    setPhotoPreview('');
-    $('photoFileInput').value = '';
-  });
-
   // ===== 核心送出簽到 =====
   async function submitCheckin(forcedMethod = null, extra = {}) {
     const method = forcedMethod || activeTab;
-    const payload = {
-      method,
-      signatureData: hasSignature ? sigCanvas.toDataURL('image/png') : '',
-      photoData: photoDataUrl || ''
-    };
-
-    if (requireSignature && !hasSignature) {
-      showToast('本次活動要求先完成電子簽名再送出', 'error');
-      return;
-    }
+    const payload = { method };
 
     if (method === 'form') {
       const name = $('fName').value.trim();
@@ -446,7 +292,6 @@
   $('btnSubmitCheckin').addEventListener('click', () => submitCheckin());
 
   function showSuccessResult(guest, alreadyCheckedIn) {
-    stopCamera();
     stopQrScanner();
 
     $('checkinCard').style.display = 'none';
@@ -466,7 +311,7 @@
         : `簽到成功！歡迎 ${guest.name}`;
 
     $('successSub').textContent = alreadyCheckedIn
-      ? `首次報到時間：${timeStr}（已同步最新補充資料給工作人員）`
+      ? `首次報到時間：${timeStr}`
       : `簽到資料已於 ${timeStr} 即時通知會場工作人員，祝您活動愉快！`;
 
     $('successMeta').innerHTML = `
@@ -487,9 +332,6 @@
     $('kioskSearchInput').value = '';
     $('kioskSearchResults').innerHTML = '<div class="empty-state">請輸入姓名、單位或報到碼查詢預先名單</div>';
     $('qrCodeInput').value = '';
-    initSigCanvas();
-    setPhotoPreview('');
-    $('photoFileInput').value = '';
     $('successCard').style.display = 'none';
     $('checkinCard').style.display = 'block';
     window.scrollTo({ top: 0, behavior: 'smooth' });
